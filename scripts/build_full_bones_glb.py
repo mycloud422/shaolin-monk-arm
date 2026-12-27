@@ -126,10 +126,34 @@ def compute_smooth_normals(verts: np.ndarray, indices: np.ndarray) -> np.ndarray
     return np.divide(normals, np.maximum(lengths, 1e-8)).astype(np.float32)
 
 
+def classify_extra_region(name: str) -> str:
+    nl = name.lower()
+    if any(k in nl for k in ["frontal", "parietal", "occipital", "temporal", "sphenoid", "ethmoid", "maxilla", "zygomatic", "nasal", "lacrimal", "vomer", "palatine"]):
+        return "head"
+    if "rib" in nl or "manubrium" in nl or "xiphoid" in nl:
+        return "torso"
+    if any(k in nl for k in ["atlas", "axis"]):
+        return "neck"
+    if "thoracic" in nl or "coccyx" in nl:
+        return "back"
+    if any(k in nl for k in ["scaphoid", "lunate", "triquetral", "pisiform", "trapezium", "trapezoid", "capitate", "hamate"]):
+        return "wrist"
+    if "metacarpal" in nl or "finger" in nl or "thumb" in nl:
+        return "hand"
+    return "foot"
+
+
 def main():
     manifest = json.load(open("raw/manifest.json"))
     center = np.array(manifest["transform"]["centerMm"], dtype=np.float32)
     scale = float(manifest["transform"]["scale"])
+
+    # Append all 125 extra bones (skull, all 24 ribs, C1-C2 & T1-T8 spine, left hand, both feet)
+    all_bones = list(BONES)
+    if os.path.exists("raw/bones_extra_manifest.json"):
+        for fma, name in json.load(open("raw/bones_extra_manifest.json")):
+            bid = name.lower().replace(" ", "-")
+            all_bones.append((f"raw/bones_extra/{fma}.stl", bid, name.title(), classify_extra_region(name)))
 
     os.makedirs("public/models", exist_ok=True)
     bin_chunks = []
@@ -148,7 +172,7 @@ def main():
     buffer_views, accessors, meshes, nodes = [], [], [], []
     total_tris = 0
 
-    for path, bid, label, region in BONES:
+    for path, bid, label, region in all_bones:
         verts, indices = read_stl_welded(path, center, scale)
         normals = compute_smooth_normals(verts, indices)
         total_tris += len(indices)
@@ -198,7 +222,7 @@ def main():
         f.write(json_bytes)
         f.write(struct.pack("<II", len(bin_data), 0x004E4942))
         f.write(bin_data)
-    print(f"Wrote {out_path} ({total_len/1024/1024:.2f} MB, {len(BONES)} bones, {total_tris} tris)")
+    print(f"Wrote {out_path} ({total_len/1024/1024:.2f} MB, {len(all_bones)} bones, {total_tris} tris)")
 
 
 if __name__ == "__main__":

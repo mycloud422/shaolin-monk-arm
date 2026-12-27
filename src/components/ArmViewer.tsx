@@ -416,17 +416,17 @@ export function ArmViewer({
       PRESETS.full.target.set(mid.x, mid.y - size.y * 0.025, mid.z);
       PRESETS.full.pos.set(mid.x + 1.0, mid.y + 0.1, fitDist);
 
-      PRESETS.head.target.set(mid.x, fitBox.max.y - size.y * 0.10, mid.z);
-      PRESETS.head.pos.set(mid.x + 0.45, fitBox.max.y - size.y * 0.07, fitDist * 0.25);
+      PRESETS.head.target.set(mid.x, fitBox.max.y - size.y * 0.08, mid.z);
+      PRESETS.head.pos.set(mid.x + 0.55, fitBox.max.y - size.y * 0.05, fitDist * 0.25);
 
-      PRESETS.torso.target.set(mid.x, fitBox.max.y - size.y * 0.34, mid.z);
-      PRESETS.torso.pos.set(mid.x + 0.65, fitBox.max.y - size.y * 0.30, fitDist * 0.50);
+      PRESETS.torso.target.set(mid.x, fitBox.max.y - size.y * 0.28, mid.z);
+      PRESETS.torso.pos.set(mid.x + 0.7, fitBox.max.y - size.y * 0.25, fitDist * 0.42);
 
-      PRESETS.arm.target.set(mid.x - size.x * 0.32, fitBox.max.y - size.y * 0.32, mid.z);
-      PRESETS.arm.pos.set(mid.x - size.x * 0.48, fitBox.max.y - size.y * 0.28, fitDist * 0.48);
+      PRESETS.arm.target.set(mid.x - size.x * 0.40, fitBox.max.y - size.y * 0.37, mid.z);
+      PRESETS.arm.pos.set(mid.x - size.x * 0.75, fitBox.max.y - size.y * 0.33, fitDist * 0.36);
 
       PRESETS.legs.target.set(mid.x, fitBox.min.y + size.y * 0.27, mid.z);
-      PRESETS.legs.pos.set(mid.x + 0.85, fitBox.min.y + size.y * 0.32, fitDist * 0.64);
+      PRESETS.legs.pos.set(mid.x + 0.85, fitBox.min.y + size.y * 0.32, fitDist * 0.62);
 
       camera.position.copy(PRESETS.full.pos);
       controls.target.copy(PRESETS.full.target);

@@ -164,6 +164,36 @@ export const NON_MUSCLE_SYSTEMS: NonMuscleEntry[] = [
 ];
 
 export function getBoneInfo(id: string, label: string, region: string): BoneEntry {
+  if (region === 'head' && id !== 'mandible') {
+    return {
+      id, name: label, region,
+      punch: 'The armored vault housing the fight computer.',
+      role: 'Protects the brain, eyes, and vestibular balance system from blunt impact.',
+      conditioning: 'High guard, head movement, neck strength—never stupid head-butting drills.',
+      arts: ['Boxing', 'Muay Thai', 'Chan Meditation', 'Iron Shirt'],
+      reality: { tag: 'established', note: 'Bone thickness of the skull does NOT stop concussions—brain acceleration inside the vault causes KOs.' },
+    };
+  }
+  if (id.includes('rib')) {
+    return {
+      id, name: label, region,
+      punch: 'Curved spring-steel hoop shielding heart and lungs.',
+      role: 'Expands for deep breath and disperses side-body impacts around the vital organs.',
+      conditioning: 'Oblique/serratus armor, timed exhale bracing, progressive controlled body conditioning.',
+      arts: ['Iron Shirt', 'Muay Thai', 'Yi Jin Jing'],
+      reality: { tag: 'established', note: 'Healthy core stiffness + exhale dissipates impact energy; ribs still fracture from clean liver/floating-rib shots.' },
+    };
+  }
+  if (region === 'foot') {
+    return {
+      id, name: label, region,
+      punch: 'Spring-loaded arch bone built for grounding and leaping.',
+      role: 'Distributes impact across the tripod of the foot and locks rigid during push-off.',
+      conditioning: 'Barefoot training, pogo hops, short-foot arch holds, split squats.',
+      arts: ['Qing Gong', 'Knees Over Toes', 'Ma Bu', 'The Shock Method'],
+      reality: { tag: 'established', note: 'Strong intrinsic foot muscles turn the 26 foot bones into a rigid lever for explosive sprints and kicks.' },
+    };
+  }
   if (id === 'mandible') {
     return {
       id, name: label, region,
