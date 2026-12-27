@@ -1,6 +1,18 @@
 export type Mode = 'untrained' | 'boss';
 
-export type Region = 'shoulder' | 'upper-arm' | 'forearm' | 'hand';
+export type Region =
+  | 'head'
+  | 'neck'
+  | 'torso'
+  | 'back'
+  | 'shoulder'
+  | 'upper-arm'
+  | 'forearm'
+  | 'hand'
+  | 'hip'
+  | 'thigh'
+  | 'shin'
+  | 'foot';
 
 export type Layer = 'superficial' | 'intermediate' | 'deep' | 'bone';
 
@@ -34,7 +46,7 @@ export interface MuscleEntry {
 export interface BoneEntry {
   id: string;
   name: string;
-  region: 'shoulder' | 'upper-arm' | 'forearm' | 'wrist' | 'hand';
+  region: string;
   punch: string;
   role: string;
   conditioning: string;

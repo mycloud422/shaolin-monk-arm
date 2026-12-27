@@ -12,10 +12,11 @@ const LAYERS: { id: Layer; label: string }[] = [
 ];
 
 const CAMS: { id: CameraPreset; label: string }[] = [
-  { id: 'full', label: 'Full Arm' },
-  { id: 'shoulder', label: 'Shoulder' },
-  { id: 'forearm', label: 'Forearm' },
-  { id: 'hand', label: 'Hand' },
+  { id: 'full', label: 'Full Body' },
+  { id: 'head', label: 'Head' },
+  { id: 'torso', label: 'Torso' },
+  { id: 'arm', label: 'Arm' },
+  { id: 'legs', label: 'Legs' },
 ];
 
 export default function App() {
@@ -26,9 +27,7 @@ export default function App() {
   const [cameraPreset, setCameraPreset] = useState<CameraPreset>('full');
   const [hover, setHover] = useState<{ label: string; sub?: string | null } | null>(null);
   const [stats, setStats] = useState<{ muscles: number; bones: number } | null>(null);
-  const [boneMeta, setBoneMeta] = useState<
-    Map<string, { label: string; region: 'shoulder' | 'upper-arm' | 'forearm' | 'wrist' | 'hand' }>
-  >(new Map());
+  const [boneMeta, setBoneMeta] = useState<Map<string, { label: string; region: string }>>(new Map());
 
   const handleHover = useCallback((label: string | null, sub?: string | null) => {
     setHover(label ? { label, sub } : null);
@@ -51,19 +50,19 @@ export default function App() {
       {!stats && (
         <div className="loading-overlay">
           <div className="loading-ring" />
-          <div className="loading-text">Loading Right Arm · BodyParts3D</div>
+          <div className="loading-text">Loading Full Body · BodyParts3D</div>
         </div>
       )}
 
       {/* Title & Mode toggle */}
       <header className="hud-top-left">
         <div className="brand">
-          <div className="brand-eyebrow">Step 01 · Right Arm Only</div>
+          <div className="brand-eyebrow">Full Body · Head to Toe</div>
           <h1 className="brand-title">THE ULTIMATE SHAOLIN MONK</h1>
           <div className="brand-sub">
             {stats
               ? `${stats.muscles} distinct muscles · ${stats.bones} bones · Click any piece`
-              : 'Shoulder to fingertips'}
+              : 'Final boss of the human body'}
           </div>
         </div>
 

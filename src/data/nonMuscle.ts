@@ -163,8 +163,92 @@ export const NON_MUSCLE_SYSTEMS: NonMuscleEntry[] = [
   },
 ];
 
-export function getBoneInfo(id: string, label: string, region: BoneEntry['region']): BoneEntry {
-  if (id === 'clavicle') {
+export function getBoneInfo(id: string, label: string, region: string): BoneEntry {
+  if (id === 'mandible') {
+    return {
+      id, name: label, region,
+      punch: 'The knockout lever bolted to the skull.',
+      role: 'Anchors masseter and temporalis; keeping it clamped down reduces jaw whip on impact.',
+      conditioning: 'Strong neck & jaw-bracing muscles, mouthguard clench timing, head-movement defense.',
+      arts: ['Boxing', 'Muay Thai', 'Catch Wrestling'],
+      reality: { tag: 'established', note: 'You cannot “condition” the chin bone to stop concussions—you reduce impact force with neck strength, guard, and evasion.' },
+    };
+  }
+  if (id === 'sternum') {
+    return {
+      id, name: label, region,
+      punch: 'The armored breastplate tying ribs and collarbones together.',
+      role: 'Central shield protecting heart and lungs; anchors pectoralis major and clavicles.',
+      conditioning: 'Exhale bracing, pec armor, progressive Iron Shirt awareness.',
+      arts: ['Iron Shirt', 'Muay Thai', 'Catch Wrestling'],
+      reality: { tag: 'established', note: 'Strong chest/core musculature and timed exhales disperse blunt hits across the rib cage.' },
+    };
+  }
+  if (region === 'pelvis' || id === 'sacrum') {
+    return {
+      id, name: label, region,
+      punch: 'The torque gearbox connecting legs to spine.',
+      role: 'Transfers every ounce of ground-reaction force from femurs straight into the torso and arms.',
+      conditioning: 'Heavy squats, deadlifts, deep Ma Bu sits, hip thrusts.',
+      arts: ['Ma Bu', 'Westside Conjugate', 'Catch Wrestling', 'Muay Thai'],
+      reality: { tag: 'established', note: 'Nearly all knockout punching and throwing force originates from hip torque rotating the pelvis.' },
+    };
+  }
+  if (id.startsWith('vertebra')) {
+    return {
+      id, name: label, region,
+      punch: 'One link in the living iron chain from tailbone to skull.',
+      role: 'Protects the spinal cord while transmitting spiral torque and axial load.',
+      conditioning: 'Anti-rotation bracing, deadlifts, carries, controlled CARs, Yi Jin Jing.',
+      arts: ['Yi Jin Jing', 'Ma Bu', 'Westside Conjugate', 'Functional Range Conditioning'],
+      reality: { tag: 'established', note: 'The spine is strongest when stiffened neutrally under heavy load via 360° IAP bracing.' },
+    };
+  }
+  if (id.includes('femur')) {
+    return {
+      id, name: label, region,
+      punch: 'The heaviest, strongest bone in the human body.',
+      role: 'Main structural pillar driving squats, jumps, sprints, and devastating kicks.',
+      conditioning: 'Heavy axial loading (squats/deadlifts), plyometric landings, loaded carries.',
+      arts: ['Westside Conjugate', 'The Shock Method', 'Ma Bu', 'Qing Gong'],
+      reality: { tag: 'established', note: 'Long bones adapt directly to axial compression via Wolff’s Law—heavy progressive loading builds peak density.' },
+    };
+  }
+  if (id.includes('patella')) {
+    return {
+      id, name: label, region,
+      punch: 'The floating pulley doubling quad leverage.',
+      role: 'Increases the moment arm of the quadriceps tendon across the knee joint.',
+      conditioning: 'Progressive ATG split squats, backward sled drags, slow eccentric quads.',
+      arts: ['Knees Over Toes', 'Ma Bu', 'Qing Gong'],
+      reality: { tag: 'established', note: 'Pain-free patellar tendon loading over full knee bend builds huge knee resilience.' },
+    };
+  }
+  if (id.includes('tibia') || id.includes('fibula')) {
+    return {
+      id, name: label, region,
+      punch: id.includes('tibia') ? 'The medieval broadsword bolted below the knee.' : 'The lateral strut stabilizing the ankle.',
+      role: id.includes('tibia')
+        ? 'Primary weight-bearing shin bone—and the devastating striking blade of Muay Thai low kicks.'
+        : 'Anchors peroneal muscles and locks the outer ankle mortise.',
+      conditioning: 'Progressive heavy-bag kicking, running/jumping impact, controlled shin conditioning.',
+      arts: ['Muay Thai', 'Iron Shirt', 'Qing Gong', 'Knees Over Toes'],
+      reality: { tag: 'established', note: 'Wolff’s Law genuinely thickens cortical bone in the tibia over years of heavy bag kicking and running. Rolling glass bottles across shins is dumb myth—it just kills nerves and bruises tissue.' },
+    };
+  }
+  if (id.includes('calcaneus') || id.includes('talus')) {
+    return {
+      id, name: label, region,
+      punch: id.includes('calcaneus') ? 'The anchor block of the Achilles catapult.' : 'The hinge linking leg to foot.',
+      role: id.includes('calcaneus')
+        ? 'Receives immense pull from the Achilles tendon during every jump, sprint, and heel-strike.'
+        : 'Transfers 100% of vertical body weight between tibia and foot arch.',
+      conditioning: 'Heavy calf raises, pogo hops, barefoot landings, ankle CARs.',
+      arts: ['The Shock Method', 'Qing Gong', 'Knees Over Toes'],
+      reality: { tag: 'established', note: 'Elastic energy absorption in the heel-Achilles complex powers both explosive speed and quiet Qing Gong landings.' },
+    };
+  }
+  if (id === 'clavicle' || id === 'left-clavicle') {
     return {
       id, name: label, region,
       punch: 'The strut that braces the whole arm against the chest.',
@@ -174,7 +258,7 @@ export function getBoneInfo(id: string, label: string, region: BoneEntry['region
       reality: { tag: 'established', note: 'The clavicle is the most frequently fractured bone in falls—strong surrounding traps and delts shield it.' },
     };
   }
-  if (id === 'scapula') {
+  if (id === 'scapula' || id === 'left-scapula') {
     return {
       id, name: label, region,
       punch: 'The floating gun turret behind the shoulder.',
@@ -184,7 +268,7 @@ export function getBoneInfo(id: string, label: string, region: BoneEntry['region
       reality: { tag: 'established', note: 'Scapulohumeral rhythm keeps the rotator cuff clear of impingement under heavy striking and overhead loads.' },
     };
   }
-  if (id === 'humerus') {
+  if (id === 'humerus' || id === 'left-humerus') {
     return {
       id, name: label, region,
       punch: 'The main cannon barrel.',
@@ -194,7 +278,7 @@ export function getBoneInfo(id: string, label: string, region: BoneEntry['region
       reality: { tag: 'established', note: 'Throwers develop measurable humeral shaft thickening and retrotorsion from high-velocity torque (Wolff’s Law).' },
     };
   }
-  if (id === 'radius' || id === 'ulna') {
+  if (id === 'radius' || id === 'ulna' || id === 'left-radius' || id === 'left-ulna') {
     return {
       id, name: label, region,
       punch: id === 'ulna' ? 'The striking blade of the forearm.' : 'The rotating crank that snaps the wrist over.',

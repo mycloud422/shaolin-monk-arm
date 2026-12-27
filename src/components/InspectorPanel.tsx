@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, X } from 'lucide-react';
-import { MUSCLE_MAP } from '../data/armAnatomy';
+import { FULL_MUSCLE_MAP } from '../data/bodyAnatomy';
 import { NON_MUSCLE_SYSTEMS, getBoneInfo } from '../data/nonMuscle';
 import { Mode, SelectedItem } from '../types';
 
 interface InspectorPanelProps {
   mode: Mode;
   selected: SelectedItem;
-  boneMeta: Map<string, { label: string; region: 'shoulder' | 'upper-arm' | 'forearm' | 'wrist' | 'hand' }>;
+  boneMeta: Map<string, { label: string; region: string }>;
   onClose: () => void;
   onSelectMuscle: (id: string) => void;
 }
@@ -45,7 +45,7 @@ export function InspectorPanel({
 
   // FINAL BOSS — Muscle
   if (selected.kind === 'muscle') {
-    const m = MUSCLE_MAP.get(selected.id);
+    const m = FULL_MUSCLE_MAP.get(selected.id);
     if (!m) return null;
 
     return (
@@ -91,7 +91,7 @@ export function InspectorPanel({
             <div className="section-label">Chains With · {m.chainsLine}</div>
             <div className="pill-wrap">
               {m.chainsWith.map((cid) => {
-                const target = MUSCLE_MAP.get(cid);
+                const target = FULL_MUSCLE_MAP.get(cid);
                 if (!target) return null;
                 return (
                   <button

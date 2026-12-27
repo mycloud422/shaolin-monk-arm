@@ -3,10 +3,10 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { ARM_MUSCLE_IDS, MUSCLE_MAP } from '../data/armAnatomy';
+import { FULL_MUSCLE_IDS, FULL_MUSCLE_MAP } from '../data/bodyAnatomy';
 import { Layer, Mode, SelectedItem } from '../types';
 
-export type CameraPreset = 'full' | 'shoulder' | 'forearm' | 'hand';
+export type CameraPreset = 'full' | 'head' | 'torso' | 'arm' | 'legs';
 
 interface ArmViewerProps {
   mode: Mode;
@@ -17,7 +17,7 @@ interface ArmViewerProps {
   onSelect: (item: SelectedItem) => void;
   onHover: (label: string | null, sub?: string | null) => void;
   onLoaded: (stats: { muscles: number; bones: number }) => void;
-  onBoneMeta: (meta: Map<string, { label: string; region: 'shoulder' | 'upper-arm' | 'forearm' | 'wrist' | 'hand' }>) => void;
+  onBoneMeta: (meta: Map<string, { label: string; region: string }>) => void;
 }
 
 interface MeshRecord {
@@ -30,89 +30,26 @@ interface MeshRecord {
   material: THREE.MeshStandardMaterial;
 }
 
-/**
- * Keep ONLY triangles belonging to the anatomical RIGHT arm (world X < -0.02 in BodyParts3D coords).
- * Returns a clean cloned BufferGeometry in the node's local space.
- */
-function extractRightSideGeometry(mesh: THREE.Mesh): THREE.BufferGeometry | null {
-  const geom = mesh.geometry;
-  const posAttr = geom.getAttribute('position');
-  if (!posAttr) return null;
-
-  mesh.updateMatrixWorld(true);
-  const mat = mesh.matrixWorld;
-  const vA = new THREE.Vector3();
-  const vB = new THREE.Vector3();
-  const vC = new THREE.Vector3();
-
-  const index = geom.getIndex();
-  const keptIndices: number[] = [];
-
-  if (index) {
-    const arr = index.array;
-    for (let i = 0; i < arr.length; i += 3) {
-      const a = arr[i], b = arr[i + 1], c = arr[i + 2];
-      vA.fromBufferAttribute(posAttr, a).applyMatrix4(mat);
-      vB.fromBufferAttribute(posAttr, b).applyMatrix4(mat);
-      vC.fromBufferAttribute(posAttr, c).applyMatrix4(mat);
-      if ((vA.x + vB.x + vC.x) / 3 < -0.02) {
-        keptIndices.push(a, b, c);
-      }
-    }
-  } else {
-    for (let i = 0; i < posAttr.count; i += 3) {
-      vA.fromBufferAttribute(posAttr, i).applyMatrix4(mat);
-      vB.fromBufferAttribute(posAttr, i + 1).applyMatrix4(mat);
-      vC.fromBufferAttribute(posAttr, i + 2).applyMatrix4(mat);
-      if ((vA.x + vB.x + vC.x) / 3 < -0.02) {
-        keptIndices.push(i, i + 1, i + 2);
-      }
-    }
-  }
-
-  if (keptIndices.length === 0) return null;
-
-  // Compact used vertices into a fresh world-space geometry
-  const usedMap = new Map<number, number>();
-  const newPos: number[] = [];
-  const newIdx: number[] = [];
-  const tmp = new THREE.Vector3();
-
-  for (let i = 0; i < keptIndices.length; i++) {
-    const oldI = keptIndices[i];
-    let ni = usedMap.get(oldI);
-    if (ni === undefined) {
-      ni = newPos.length / 3;
-      usedMap.set(oldI, ni);
-      tmp.fromBufferAttribute(posAttr, oldI).applyMatrix4(mat);
-      newPos.push(tmp.x, tmp.y, tmp.z);
-    }
-    newIdx.push(ni);
-  }
-
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.Float32BufferAttribute(newPos, 3));
-  out.setIndex(newIdx);
-  out.computeVertexNormals();
-  return out;
-}
-
 const PRESETS: Record<CameraPreset, { pos: THREE.Vector3; target: THREE.Vector3 }> = {
   full: {
-    pos: new THREE.Vector3(0.45, 0.35, 4.95),
-    target: new THREE.Vector3(0, 0.05, 0),
+    pos: new THREE.Vector3(0.9, 0.25, 11.2),
+    target: new THREE.Vector3(0, -0.1, 0),
   },
-  shoulder: {
-    pos: new THREE.Vector3(-0.35, 1.35, 2.35),
-    target: new THREE.Vector3(0.18, 0.92, -0.05),
+  head: {
+    pos: new THREE.Vector3(0.35, 2.75, 2.55),
+    target: new THREE.Vector3(0, 2.55, 0),
   },
-  forearm: {
-    pos: new THREE.Vector3(0.35, -0.15, 2.1),
-    target: new THREE.Vector3(-0.08, -0.32, 0.04),
+  torso: {
+    pos: new THREE.Vector3(0.6, 1.35, 4.3),
+    target: new THREE.Vector3(0, 1.15, 0),
   },
-  hand: {
-    pos: new THREE.Vector3(0.28, -1.05, 1.42),
-    target: new THREE.Vector3(-0.22, -1.28, 0.06),
+  arm: {
+    pos: new THREE.Vector3(-1.3, 0.55, 3.85),
+    target: new THREE.Vector3(-0.92, 0.35, 0),
+  },
+  legs: {
+    pos: new THREE.Vector3(0.85, -1.55, 5.8),
+    target: new THREE.Vector3(0, -1.75, 0),
   },
 };
 
@@ -125,24 +62,32 @@ function layerOrder(layer: Layer): number {
 
 function getMuscleBaseColor(id: string, mode: Mode, region: string): number {
   if (mode === 'untrained') {
-    if (region === 'shoulder') return 0x6f747d;
-    if (region === 'upper-arm') return 0x696e77;
-    if (region === 'forearm') return 0x727780;
-    return 0x787d86;
+    if (id === 'calcaneal-tendon' || id === 'epicranial-aponeurosis' || id === 'linea-alba') return 0x9aa0a8;
+    if (region === 'head' || region === 'neck') return 0x767b84;
+    if (region === 'torso' || region === 'back') return 0x6b7079;
+    if (region === 'hip' || region === 'thigh') return 0x6f747d;
+    return 0x737882;
   }
-  // Distinct warm anatomical crimson palette by region so neighboring muscles read clearly
-  if (region === 'shoulder') return id.includes('deltoid') ? 0xb53c2e : 0x9b3026;
-  if (region === 'upper-arm') {
-    if (id.includes('biceps')) return 0xc24030;
-    if (id.includes('triceps')) return 0xab3428;
-    return 0x962c22;
+  // Distinct warm ivory for major tendons / aponeuroses
+  if (id === 'calcaneal-tendon' || id === 'epicranial-aponeurosis' || id === 'linea-alba') {
+    return 0xd8cbb4;
   }
-  if (region === 'forearm') {
-    if (id.startsWith('flexor') || id.startsWith('pronator') || id === 'palmaris-longus') return 0xb83c2c;
-    if (id.startsWith('extensor') || id.startsWith('abductor') || id === 'supinator') return 0xa43428;
-    return 0xc64c38;
+  // Subtle region variation so neighboring muscle groups pop cleanly
+  if (region === 'head' || region === 'neck') return 0xa8362a;
+  if (region === 'shoulder') return id.includes('deltoid') ? 0xb93e30 : 0x9d3026;
+  if (region === 'torso' || region === 'back') {
+    if (id === 'pectoralis-major' || id === 'latissimus-dorsi' || id === 'trapezius') return 0xb63c2d;
+    if (id === 'rectus-abdominis' || id === 'external-oblique') return 0xbd4232;
+    return 0x982e24;
   }
-  return 0xbf4734;
+  if (region === 'upper-arm') return id.includes('biceps') ? 0xc44232 : 0xa63327;
+  if (region === 'forearm' || region === 'hand') return 0xb83c2c;
+  if (region === 'hip') return id === 'gluteus-maximus' ? 0xb73b2c : 0x9d3126;
+  if (region === 'thigh') {
+    if (id === 'rectus-femoris' || id === 'vastus-lateralis' || id === 'vastus-medialis') return 0xbf4030;
+    return 0x9e3226;
+  }
+  return 0xb2392a;
 }
 
 export function ArmViewer({
@@ -166,14 +111,13 @@ export function ArmViewer({
   const propsRef = useRef({ mode, activeLayer, showBones, selected, onSelect, onHover });
   propsRef.current = { mode, activeLayer, showBones, selected, onSelect, onHover };
 
-  // Apply material/layer visual state without rebuilding scene
   const applyVisualState = () => {
     const { mode: curMode, activeLayer: curLayer, showBones: curBones, selected: curSel } = propsRef.current;
     const peelOrder = layerOrder(curLayer);
 
     let chainSet = new Set<string>();
     if (curMode === 'boss' && curSel?.kind === 'muscle') {
-      const m = MUSCLE_MAP.get(curSel.id);
+      const m = FULL_MUSCLE_MAP.get(curSel.id);
       if (m) chainSet = new Set(m.chainsWith);
     }
 
@@ -184,7 +128,6 @@ export function ArmViewer({
           (curSel.kind === 'bone' && rec.kind === 'bone' && rec.id === curSel.id));
       const isHovered = hoveredIdRef.current === rec.id;
       const isChain = curMode === 'boss' && rec.kind === 'muscle' && chainSet.has(rec.id);
-
       const mat = rec.material;
 
       if (rec.kind === 'bone') {
@@ -202,12 +145,12 @@ export function ArmViewer({
           mat.emissiveIntensity = 0.8;
           mat.opacity = 1;
           mat.transparent = false;
-        } else if (curSel?.kind === 'system' && curSel.id === 'thick-wrists' && rec.region === 'wrist') {
+        } else if (curSel?.kind === 'system' && curSel.id === 'thick-wrists' && (rec.region === 'wrist' || rec.id.includes('radius') || rec.id.includes('ulna'))) {
           mat.emissive.setHex(0x8a5b14);
           mat.emissiveIntensity = 0.9;
           mat.opacity = 1;
           mat.transparent = false;
-        } else if (curSel?.kind === 'system' && curSel.id === 'iron-body' && (rec.id === 'ulna' || rec.id === 'radius')) {
+        } else if (curSel?.kind === 'system' && curSel.id === 'iron-body' && (rec.id.includes('ulna') || rec.id.includes('tibia') || rec.id === 'sternum')) {
           mat.emissive.setHex(0x7c2d1f);
           mat.emissiveIntensity = 0.85;
           mat.opacity = 1;
@@ -220,7 +163,7 @@ export function ArmViewer({
         } else if (curSel?.kind === 'muscle') {
           mat.emissive.setHex(0x000000);
           mat.emissiveIntensity = 0;
-          mat.opacity = curLayer === 'bone' ? 0.95 : 0.82;
+          mat.opacity = curLayer === 'bone' ? 0.95 : 0.7;
           mat.transparent = curLayer !== 'bone';
         } else {
           mat.emissive.setHex(0x000000);
@@ -231,10 +174,8 @@ export function ArmViewer({
         continue;
       }
 
-      // Muscle visibility by peel layer
       const mOrder = layerOrder(rec.layer);
       const inCurrentLayer = curLayer === 'bone' ? false : mOrder >= peelOrder;
-
       if (!inCurrentLayer && !isSelected && !isChain) {
         rec.mesh.visible = false;
         continue;
@@ -256,13 +197,13 @@ export function ArmViewer({
         mat.color.setHex(0xd4a54a);
         mat.emissive.setHex(0x5a3e0d);
         mat.emissiveIntensity = 0.65;
-        mat.opacity = 0.94;
+        mat.opacity = 0.95;
         mat.transparent = false;
         mat.depthWrite = true;
       } else if (curSel?.kind === 'muscle' || curSel?.kind === 'bone') {
         mat.emissive.setHex(0x000000);
         mat.emissiveIntensity = 0;
-        mat.opacity = isHovered ? 0.45 : 0.16;
+        mat.opacity = isHovered ? 0.42 : 0.14;
         mat.transparent = true;
         mat.depthWrite = false;
       } else if (isHovered) {
@@ -274,10 +215,13 @@ export function ArmViewer({
       } else if (curSel?.kind === 'system') {
         const hitRegion =
           (curSel.id === 'thick-wrists' && (rec.region === 'forearm' || rec.region === 'hand')) ||
-          (curSel.id === 'iron-body' && rec.region === 'forearm');
-        mat.emissive.setHex(hitRegion ? 0x451c12 : 0x000000);
-        mat.emissiveIntensity = hitRegion ? 0.55 : 0;
-        mat.opacity = hitRegion ? 0.85 : 0.35;
+          (curSel.id === 'tendons' && (rec.id === 'calcaneal-tendon' || rec.region === 'forearm' || rec.region === 'shin')) ||
+          (curSel.id === 'iron-body' && (rec.region === 'forearm' || rec.region === 'shin' || rec.region === 'torso')) ||
+          (curSel.id === 'breath' && (rec.id === 'diaphragm' || rec.region === 'torso')) ||
+          (curSel.id === 'mind' && (rec.region === 'head' || rec.region === 'neck'));
+        mat.emissive.setHex(hitRegion ? 0x4a1d12 : 0x000000);
+        mat.emissiveIntensity = hitRegion ? 0.6 : 0;
+        mat.opacity = hitRegion ? 0.9 : 0.25;
         mat.transparent = true;
         mat.depthWrite = hitRegion;
       } else {
@@ -312,7 +256,7 @@ export function ArmViewer({
     if (!host) return;
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(36, host.clientWidth / host.clientHeight, 0.05, 50);
+    const camera = new THREE.PerspectiveCamera(36, host.clientWidth / host.clientHeight, 0.05, 80);
     camera.position.copy(PRESETS.full.pos);
     cameraRef.current = camera;
 
@@ -320,14 +264,14 @@ export function ArmViewer({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(host.clientWidth, host.clientHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.16;
     host.appendChild(renderer.domElement);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.07;
-    controls.minDistance = 0.55;
-    controls.maxDistance = 8.5;
+    controls.minDistance = 1.0;
+    controls.maxDistance = 18.0;
     controls.target.copy(PRESETS.full.target);
     controls.addEventListener('start', () => {
       camGoalRef.current = null;
@@ -338,20 +282,20 @@ export function ArmViewer({
     const hemi = new THREE.HemisphereLight(0xf6ede0, 0x1b1a22, 0.72);
     scene.add(hemi);
 
-    const key = new THREE.DirectionalLight(0xfff1dc, 2.2);
-    key.position.set(2.5, 4.0, 3.8);
+    const key = new THREE.DirectionalLight(0xfff1dc, 2.25);
+    key.position.set(4.5, 6.0, 6.5);
     scene.add(key);
 
-    const rim = new THREE.DirectionalLight(0xd99a62, 1.35);
-    rim.position.set(-3.8, 1.8, -2.5);
+    const rim = new THREE.DirectionalLight(0xd99a62, 1.4);
+    rim.position.set(-5.5, 2.8, -4.0);
     scene.add(rim);
 
     const fill = new THREE.DirectionalLight(0x8899bb, 0.65);
-    fill.position.set(-2.5, -1.5, 3.0);
+    fill.position.set(-4.0, -2.5, 4.5);
     scene.add(fill);
 
-    const armGroup = new THREE.Group();
-    scene.add(armGroup);
+    const bodyGroup = new THREE.Group();
+    scene.add(bodyGroup);
 
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
@@ -361,24 +305,75 @@ export function ArmViewer({
 
     Promise.all([
       loader.loadAsync(`${baseUrl}models/muscles.glb`),
-      loader.loadAsync(`${baseUrl}models/right-arm-bones.glb`),
+      loader.loadAsync(`${baseUrl}models/full-body-bones.glb`),
     ]).then(([musclesGltf, bonesGltf]) => {
       if (cancelled) return;
 
       const records: MeshRecord[] = [];
-      const boneMeta = new Map<string, { label: string; region: 'shoulder' | 'upper-arm' | 'forearm' | 'wrist' | 'hand' }>();
+      const boneMeta = new Map<string, { label: string; region: string }>();
 
-      // Compute right-arm bounding box from bones first so muscles + bones share the exact centering offset
-      const bonesBox = new THREE.Box3().setFromObject(bonesGltf.scene);
-      const center = bonesBox.getCenter(new THREE.Vector3());
+      // Compute shared center from full-body muscles
+      const mBox = new THREE.Box3().setFromObject(musclesGltf.scene);
+      const center = mBox.getCenter(new THREE.Vector3());
 
-      // 1. Add the 32 real BodyParts3D right-arm bones
+      // 1. Add ALL 177 real BodyParts3D muscles (unpack KHR_mesh_quantization Int16 positions cleanly into Float32 world coords)
+      musclesGltf.scene.updateMatrixWorld(true);
+      const tmpV = new THREE.Vector3();
+      musclesGltf.scene.traverse((obj) => {
+        if (!(obj instanceof THREE.Mesh)) return;
+        const extras = (obj.userData ?? {}) as { structureId?: string };
+        const id = extras.structureId || obj.parent?.name || obj.name;
+        const info = FULL_MUSCLE_MAP.get(id);
+        if (!info || !FULL_MUSCLE_IDS.has(id)) return;
+
+        const srcGeom = obj.geometry;
+        const posAttr = srcGeom.getAttribute('position');
+        if (!posAttr) return;
+
+        const f32 = new Float32Array(posAttr.count * 3);
+        for (let i = 0; i < posAttr.count; i++) {
+          tmpV.fromBufferAttribute(posAttr, i).applyMatrix4(obj.matrixWorld).sub(center);
+          f32[i * 3] = tmpV.x;
+          f32[i * 3 + 1] = tmpV.y;
+          f32[i * 3 + 2] = tmpV.z;
+        }
+
+        const geom = new THREE.BufferGeometry();
+        geom.setAttribute('position', new THREE.BufferAttribute(f32, 3));
+        const idx = srcGeom.getIndex();
+        if (idx) geom.setIndex(idx.clone());
+        geom.computeVertexNormals();
+
+        const mat = new THREE.MeshStandardMaterial({
+          color: getMuscleBaseColor(id, propsRef.current.mode, info.region),
+          roughness: 0.48,
+          metalness: 0.08,
+          side: THREE.DoubleSide,
+        });
+
+        const mesh = new THREE.Mesh(geom, mat);
+        mesh.name = id;
+        mesh.userData = { id, kind: 'muscle' };
+        bodyGroup.add(mesh);
+
+        records.push({
+          mesh,
+          id,
+          label: info.name,
+          kind: 'muscle',
+          layer: info.layer,
+          region: info.region,
+          material: mat,
+        });
+      });
+
+      // 2. Add ALL 68 real full-body BodyParts3D bones
       bonesGltf.scene.traverse((obj) => {
         if (!(obj instanceof THREE.Mesh)) return;
         const extras = (obj.userData ?? {}) as { structureId?: string; label?: string; region?: string };
         const id = extras.structureId || obj.name;
         const label = extras.label || id;
-        const region = (extras.region || 'forearm') as 'shoulder' | 'upper-arm' | 'forearm' | 'wrist' | 'hand';
+        const region = extras.region || 'torso';
 
         const geom = obj.geometry.clone();
         geom.translate(-center.x, -center.y, -center.z);
@@ -393,7 +388,7 @@ export function ArmViewer({
         const mesh = new THREE.Mesh(geom, mat);
         mesh.name = id;
         mesh.userData = { id, kind: 'bone' };
-        armGroup.add(mesh);
+        bodyGroup.add(mesh);
 
         boneMeta.set(id, { label, region });
         records.push({
@@ -407,66 +402,35 @@ export function ArmViewer({
         });
       });
 
-      // 2. Extract ONLY the 40 RIGHT-arm muscles from muscles.glb (exact triangle split at X < -0.02)
-      musclesGltf.scene.updateMatrixWorld(true);
-      musclesGltf.scene.traverse((obj) => {
-        if (!(obj instanceof THREE.Mesh)) return;
-        const extras = (obj.userData ?? {}) as { structureId?: string };
-        const id = extras.structureId || obj.parent?.name || obj.name;
-        if (!ARM_MUSCLE_IDS.has(id)) return;
-
-        const info = MUSCLE_MAP.get(id)!;
-        const geom = extractRightSideGeometry(obj);
-        if (!geom) return;
-        geom.translate(-center.x, -center.y, -center.z);
-
-        const mat = new THREE.MeshStandardMaterial({
-          color: getMuscleBaseColor(id, propsRef.current.mode, info.region),
-          roughness: 0.48,
-          metalness: 0.08,
-          side: THREE.DoubleSide,
-        });
-
-        const mesh = new THREE.Mesh(geom, mat);
-        mesh.name = id;
-        mesh.userData = { id, kind: 'muscle' };
-        armGroup.add(mesh);
-
-        records.push({
-          mesh,
-          id,
-          label: info.name,
-          kind: 'muscle',
-          layer: info.layer,
-          region: info.region,
-          material: mat,
-        });
-      });
-
       recordsRef.current = records;
       onBoneMeta(boneMeta);
       applyVisualState();
 
-      // Update full preset to frame the arm generously with room for top title and bottom Peel bar
-      const fitBox = new THREE.Box3().setFromObject(armGroup);
+      // Fit camera generously around full body (head to toes) with breathing room for HUD
+      const fitBox = new THREE.Box3().setFromObject(bodyGroup);
       const size = fitBox.getSize(new THREE.Vector3());
       const mid = fitBox.getCenter(new THREE.Vector3());
       const fovRad = THREE.MathUtils.degToRad(camera.fov);
-      const neededDistV = (size.y * 0.5) / Math.tan(fovRad * 0.5);
-      const fitDist = Math.max(neededDistV * 1.38, 4.9);
-      PRESETS.full.target.set(mid.x, mid.y - size.y * 0.04, mid.z);
-      PRESETS.full.pos.set(mid.x + 0.55, mid.y + 0.05, fitDist);
+      const fitDist = Math.max(((size.y * 0.5) / Math.tan(fovRad * 0.5)) * 1.32, 9.8);
+
+      PRESETS.full.target.set(mid.x, mid.y - size.y * 0.025, mid.z);
+      PRESETS.full.pos.set(mid.x + 1.0, mid.y + 0.1, fitDist);
+
+      PRESETS.head.target.set(mid.x, fitBox.max.y - size.y * 0.10, mid.z);
+      PRESETS.head.pos.set(mid.x + 0.45, fitBox.max.y - size.y * 0.07, fitDist * 0.25);
+
+      PRESETS.torso.target.set(mid.x, fitBox.max.y - size.y * 0.34, mid.z);
+      PRESETS.torso.pos.set(mid.x + 0.65, fitBox.max.y - size.y * 0.30, fitDist * 0.50);
+
+      PRESETS.arm.target.set(mid.x - size.x * 0.32, fitBox.max.y - size.y * 0.32, mid.z);
+      PRESETS.arm.pos.set(mid.x - size.x * 0.48, fitBox.max.y - size.y * 0.28, fitDist * 0.48);
+
+      PRESETS.legs.target.set(mid.x, fitBox.min.y + size.y * 0.27, mid.z);
+      PRESETS.legs.pos.set(mid.x + 0.85, fitBox.min.y + size.y * 0.32, fitDist * 0.64);
+
       camera.position.copy(PRESETS.full.pos);
       controls.target.copy(PRESETS.full.target);
       controls.update();
-
-      // Recenter close-up presets relative to the actual arm bounds
-      PRESETS.shoulder.target.set(mid.x + size.x * 0.25, fitBox.max.y - size.y * 0.14, mid.z);
-      PRESETS.shoulder.pos.set(mid.x - 0.15, fitBox.max.y - size.y * 0.05, fitDist * 0.42);
-      PRESETS.forearm.target.set(mid.x - size.x * 0.05, mid.y - size.y * 0.12, mid.z);
-      PRESETS.forearm.pos.set(mid.x + 0.42, mid.y - size.y * 0.04, fitDist * 0.42);
-      PRESETS.hand.target.set(mid.x - size.x * 0.18, fitBox.min.y + size.y * 0.14, mid.z);
-      PRESETS.hand.pos.set(mid.x + 0.22, fitBox.min.y + size.y * 0.22, fitDist * 0.30);
 
       const muscleCount = records.filter((r) => r.kind === 'muscle').length;
       const boneCount = records.filter((r) => r.kind === 'bone').length;
@@ -492,8 +456,7 @@ export function ArmViewer({
 
       const hits = raycaster.intersectObjects(candidates, false);
       if (hits.length === 0) return null;
-      const hitMesh = hits[0].object;
-      return recordsRef.current.find((r) => r.mesh === hitMesh) || null;
+      return recordsRef.current.find((r) => r.mesh === hits[0].object) || null;
     };
 
     const onPointerMove = (e: PointerEvent) => {
@@ -502,11 +465,7 @@ export function ArmViewer({
       if (newId !== hoveredIdRef.current) {
         hoveredIdRef.current = newId;
         renderer.domElement.style.cursor = hit ? 'pointer' : 'grab';
-        if (hit) {
-          propsRef.current.onHover(hit.label, hit.kind === 'bone' ? 'bone' : hit.layer);
-        } else {
-          propsRef.current.onHover(null, null);
-        }
+        propsRef.current.onHover(hit ? hit.label : null, hit ? (hit.kind === 'bone' ? 'bone' : hit.layer) : null);
         applyVisualState();
       }
     };
@@ -517,14 +476,9 @@ export function ArmViewer({
     };
 
     const onPointerUp = (e: PointerEvent) => {
-      const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
-      if (moved > 5) return; // was dragging orbit
+      if (Math.hypot(e.clientX - downX, e.clientY - downY) > 5) return;
       const hit = pick(e);
-      if (hit) {
-        propsRef.current.onSelect({ kind: hit.kind, id: hit.id });
-      } else {
-        propsRef.current.onSelect(null);
-      }
+      propsRef.current.onSelect(hit ? { kind: hit.kind, id: hit.id } : null);
     };
 
     renderer.domElement.addEventListener('pointermove', onPointerMove);
@@ -555,8 +509,8 @@ export function ArmViewer({
         camera.position.lerp(camGoalRef.current.pos, 0.1);
         controls.target.lerp(camGoalRef.current.target, 0.1);
         if (
-          camera.position.distanceTo(camGoalRef.current.pos) < 0.015 &&
-          controls.target.distanceTo(camGoalRef.current.target) < 0.015
+          camera.position.distanceTo(camGoalRef.current.pos) < 0.02 &&
+          controls.target.distanceTo(camGoalRef.current.target) < 0.02
         ) {
           camGoalRef.current = null;
         }
